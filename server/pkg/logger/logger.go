@@ -4,40 +4,54 @@ import (
 	"os"
 
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap"
 )
 
-// New 创建新的日志记录器
-func New(level, format string) *zap.Logger {
-	var logLevel zapcore.Level
+var Logger *zap.Logger
+
+func Init(level string) {
+	var config zap.Config
+
+	if os.Getenv("ENV") == "production" {
+		config = zap.NewProductionConfig()
+	} else {
+		config = zap.NewDevelopmentConfig()
+	}
+
 	switch level {
 	case "debug":
-		logLevel = zapcore.DebugLevel
+		config.Level = zap.NewAtomicLevelAt(zap.DebugLevel)
 	case "info":
-		logLevel = zapcore.InfoLevel
+		config.Level = zap.NewAtomicLevelAt(zap.InfoLevel)
 	case "warn":
-		logLevel = zapcore.WarnLevel
+		config.Level = zap.NewAtomicLevelAt(zap.WarnLevel)
 	case "error":
-		logLevel = zapcore.ErrorLevel
-	case "fatal":
-		logLevel = zapcore.FatalLevel
+		config.Level = zap.NewAtomicLevelAt(zap.ErrorLevel)
 	default:
-		logLevel = zapcore.InfoLevel
+		config.Level = zap.NewAtomicLevelAt(zap.InfoLevel)
 	}
 
-	var encoder zapcore.Encoder
-	var writeSyncer zapcore.WriteSyncer
-
-	if format == "json" {
-		encoder = zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig())
-	} else {
-		encoder = zapcore.NewConsoleEncoder(zap.NewDevelopmentEncoderConfig())
+	logger, err := config.Build()
+	if err != nil {
+		panic(err)
 	}
 
-	writeSyncer = zapcore.AddSync(os.Stdout)
+	Logger = logger
+	zap.ReplaceGlobals(logger)
+}
 
-	core := zapcore.NewCore(encoder, writeSyncer, logLevel)
-	logger := zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
+func Info(msg string, fields ...zap.Field) {
+	Logger.Info(msg, fields...)
+}
 
-	return logger
+func Error(msg string, fields ...zap.Field) {
+	Logger.Error(msg, fields...)
+}
+
+func Debug(msg string, fields ...zap.Field) {
+	Logger.Debug(msg, fields...)
+}
+
+func Warn(msg string, fields ...zap.Field) {
+	Logger.Warn(msg, fields...)
 }
